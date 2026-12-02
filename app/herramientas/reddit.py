@@ -9,6 +9,7 @@ fresco que ya validó la gente para pasarlo a nuestras cuentas (X, etc.). No baj
   python3 reddit.py --t week             top de la semana
   python3 reddit.py --sub GTA6,gtaonline otros subs (coma)
   python3 reddit.py --caliente           ordena por 'rising' (lo que está subiendo ahora) en vez del top
+  python3 reddit.py --diag                prueba qué forma de acceso a Reddit acepta esta conexión
 
 Escribe reddit_resultado.json (lo mismo que ves impreso) y te lista el top 30.
 Para cada candidato te dice la URL de la fuente (v.redd.it / YouTube / Streamable / X) para que lo bajes
@@ -20,9 +21,17 @@ OUT = pathlib.Path('.')
 SUBS = ['GTA6', 'GTA', 'gtaonline', 'GTAV']
 # Reddit frena el User-Agent de Python; pide uno de navegador. Si igual da 403 (pasa desde
 # servidores/VPN), corré la herramienta desde tu conexión de casa, como el radar de YouTube.
-UA = ('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 '
-      '(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36')
-HOSTS = ['www.reddit.com', 'old.reddit.com']
+# Reddit rechaza según el User-Agent y el host. No hay uno que ande siempre, así que probamos
+# varias combinaciones y nos quedamos con la primera que devuelva 200. Reddit pide un UA
+# descriptivo propio (los que imitan navegador los marca como bot y tira 404/403).
+ESTRATEGIAS = [
+    ('www.reddit.com', 'python:gta6-equipo:1.0 (radar de contenido del equipo)'),
+    ('www.reddit.com', 'gta6-equipo/1.0'),
+    ('old.reddit.com', 'python:gta6-equipo:1.0 (radar de contenido del equipo)'),
+    ('www.reddit.com', 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 '
+                       '(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'),
+]
+_SIRVE = []   # cuando una estrategia anda, la usamos primero para los demás subs
 # dominios de los que SÍ podemos sacar video para remasterizar
 HOSTS_VIDEO = ('v.redd.it', 'youtube.com', 'youtu.be', 'streamable.com',
                'x.com', 'twitter.com', 'clips.twitch.tv', 'twitch.tv', 'imgur.com')
@@ -36,25 +45,50 @@ def alerta(t):
     return [k for k in PALABRAS_ALERTA if k in t]
 
 
-def traer(sub, orden, t, limite=50):
-    """Listado público de Reddit en JSON. No necesita clave; solo un User-Agent propio (el de Python lo frena)."""
+def pedir_json(host, ua, sub, orden, t, limite=50):
+    """Un intento concreto (host + UA). Devuelve el JSON, o levanta la excepción para que el caller la vea."""
     extra = f'?t={t}&limit={limite}&raw_json=1' if orden == 'top' else f'?limit={limite}&raw_json=1'
-    cab = {'User-Agent': UA, 'Accept': 'application/json',
-           'Accept-Language': 'es-AR,es;q=0.9,en;q=0.8'}
-    ultimo = ''
-    for host in HOSTS:
-        url = f'https://{host}/r/{sub}/{orden}.json{extra}'
+    url = f'https://{host}/r/{sub}/{orden}.json{extra}'
+    cab = {'User-Agent': ua, 'Accept': 'application/json', 'Accept-Language': 'es-AR,es;q=0.9,en;q=0.8'}
+    with urllib.request.urlopen(urllib.request.Request(url, headers=cab), timeout=30) as r:
+        return json.loads(r.read().decode('utf-8'))
+
+
+def traer(sub, orden, t, limite=50):
+    """Prueba las estrategias (la que ya funcionó primero) hasta que una devuelva 200."""
+    vistos = []
+    for host, ua in (_SIRVE + [e for e in ESTRATEGIAS if e not in _SIRVE]):
         try:
-            with urllib.request.urlopen(urllib.request.Request(url, headers=cab), timeout=30) as r:
-                return json.loads(r.read().decode('utf-8'))
+            j = pedir_json(host, ua, sub, orden, t, limite)
+            if (host, ua) not in _SIRVE:
+                _SIRVE.insert(0, (host, ua))   # a partir de ahora, esta primero
+            return j
         except urllib.error.HTTPError as e:
-            ultimo = ('429 (Reddit te frenó, esperá)' if e.code == 429
-                      else f'{e.code} (probá desde tu conexión de casa)' if e.code == 403
-                      else str(e.code))
+            vistos.append(f'{host} {e.code}')
+            if e.code == 429:
+                break   # frenó: no sirve seguir martillando
         except Exception as e:
-            ultimo = str(e)
-    print(f'r/{sub}: HTTP {ultimo}', file=sys.stderr)
+            vistos.append(f'{host} {type(e).__name__}')
+    print(f'r/{sub}: sin acceso ({", ".join(vistos)})', file=sys.stderr)
     return None
+
+
+def diagnostico():
+    """Prueba cada estrategia contra r/GTA6 y muestra el código, para ver qué acepta esta conexión."""
+    print('Probando acceso a Reddit (r/GTA6):', file=sys.stderr)
+    ok = False
+    for host, ua in ESTRATEGIAS:
+        try:
+            j = pedir_json(host, ua, 'GTA6', 'top', 'week', 5)
+            n = len(j.get('data', {}).get('children', []))
+            print(f'  OK  200  {host:16} | posts={n} | UA={ua[:34]}', file=sys.stderr)
+            ok = True
+        except urllib.error.HTTPError as e:
+            print(f'  ERR {e.code}  {host:16} | UA={ua[:34]}', file=sys.stderr)
+        except Exception as e:
+            print(f'  ERR --   {host:16} | {type(e).__name__}: {str(e)[:30]}', file=sys.stderr)
+    print(('Hay al menos una estrategia que anda: el radar va a funcionar.' if ok
+           else 'Ninguna anda desde esta conexión: toca OAuth de Reddit (gratis, lo configuramos).'), file=sys.stderr)
 
 
 def media(d):
@@ -83,6 +117,9 @@ def media(d):
 
 def main():
     args = sys.argv[1:]
+    if '--diag' in args:
+        diagnostico()
+        return
     t = args[args.index('--t') + 1] if '--t' in args else 'day'
     subs = (args[args.index('--sub') + 1].split(',') if '--sub' in args else SUBS)
     orden = 'rising' if '--caliente' in args else 'top'

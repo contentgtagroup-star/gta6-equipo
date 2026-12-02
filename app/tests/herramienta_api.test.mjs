@@ -14,7 +14,7 @@ function pedir (nombre, conClave = true) {
 }
 
 test('sirve las herramientas nuevas del generador (capturar/imagenes/SELLO)', async () => {
-  for (const n of ['capturar.py', 'imagenes.py', 'SELLO.png']) {
+  for (const n of ['capturar.py', 'imagenes.py', 'SELLO.png', 'reddit.py']) {
     const r = await pedir(n)
     assert.equal(r.c, 200, n)
     assert.ok(r.body && r.body.length > 0, n)

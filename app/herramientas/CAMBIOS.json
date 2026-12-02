@@ -1,6 +1,12 @@
 {
- "version": 87,
+ "version": 88,
  "cambios": [
+  {
+   "v": 88,
+   "fecha": "2026-12-02",
+   "texto": "Nuevo radar de Reddit: busca los posts con video más calientes de los subs de GTA (gratis, sin IA) y te los deja rankeados por reacción de la gente para remasterizar y subir.",
+   "manual": null
+  },
   {
    "v": 87,
    "fecha": "2026-11-25",

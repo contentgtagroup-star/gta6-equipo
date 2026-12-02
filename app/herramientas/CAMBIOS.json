@@ -1,6 +1,12 @@
 {
- "version": 88,
+ "version": 89,
  "cambios": [
+  {
+   "v": 89,
+   "fecha": "2026-12-02",
+   "texto": "El copy de las sugerencias tiene una voz más definida: ganchos tipo tuit con filo, ejemplos de así SÍ / así NO para que no salga con tono de YouTube ni de manual.",
+   "manual": null
+  },
   {
    "v": 88,
    "fecha": "2026-12-02",

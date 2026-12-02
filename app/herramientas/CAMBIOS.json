@@ -1,6 +1,12 @@
 {
- "version": 90,
+ "version": 91,
  "cambios": [
+  {
+   "v": 91,
+   "fecha": "2026-12-02",
+   "texto": "El radar de Reddit prueba varias formas de acceso y se queda con la que anda (Reddit rechazaba el User-Agent de navegador). Nuevo: python3 reddit.py --diag para ver qué acepta tu conexión.",
+   "manual": "python3 equipo.py herramientas"
+  },
   {
    "v": 90,
    "fecha": "2026-12-02",

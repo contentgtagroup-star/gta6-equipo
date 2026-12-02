@@ -1,6 +1,12 @@
 {
- "version": 89,
+ "version": 90,
  "cambios": [
+  {
+   "v": 90,
+   "fecha": "2026-12-02",
+   "texto": "El motor ahora baja el radar de Reddit al actualizar (antes faltaba en la lista y no llegaba a las compus).",
+   "manual": "Corré una vez: python3 equipo.py herramientas"
+  },
   {
    "v": 89,
    "fecha": "2026-12-02",

@@ -54,8 +54,23 @@ def pedir_json(host, ua, sub, orden, t, limite=50):
         return json.loads(r.read().decode('utf-8'))
 
 
+def por_la_app(sub, orden, t, limite=50):
+    """Vía oficial: la app consulta Reddit con OAuth. Las claves están en Vercel, no en esta compu."""
+    import equipo
+    return equipo.pedir('GET', f'/api/reddit?sub={sub}&orden={orden}&t={t}&limite={limite}', timeout=60)
+
+
 def traer(sub, orden, t, limite=50):
-    """Prueba las estrategias (la que ya funcionó primero) hasta que una devuelva 200."""
+    """Primero por la app (OAuth). Si no está configurada, prueba el JSON público."""
+    try:
+        return por_la_app(sub, orden, t, limite)
+    except Exception as e:
+        msg = str(e)
+        if 'REDDIT_CLIENT_ID' in msg:
+            print('La app todavía no tiene las claves de Reddit (REDDIT_CLIENT_ID/SECRET en Vercel). '
+                  'Pruebo el acceso público…', file=sys.stderr)
+        else:
+            print(f'r/{sub}: la app no pudo traerlo ({msg[:90]}). Pruebo el acceso público…', file=sys.stderr)
     vistos = []
     for host, ua in (_SIRVE + [e for e in ESTRATEGIAS if e not in _SIRVE]):
         try:
@@ -77,6 +92,13 @@ def diagnostico():
     """Prueba cada estrategia contra r/GTA6 y muestra el código, para ver qué acepta esta conexión."""
     print('Probando acceso a Reddit (r/GTA6):', file=sys.stderr)
     ok = False
+    try:
+        j = por_la_app('GTA6', 'top', 'week', 5)
+        n = len(j.get('data', {}).get('children', []))
+        print(f'  OK  200  por la app (OAuth) | posts={n}', file=sys.stderr)
+        ok = True
+    except Exception as e:
+        print(f'  ERR --   por la app (OAuth) | {str(e)[:70]}', file=sys.stderr)
     for host, ua in ESTRATEGIAS:
         try:
             j = pedir_json(host, ua, 'GTA6', 'top', 'week', 5)

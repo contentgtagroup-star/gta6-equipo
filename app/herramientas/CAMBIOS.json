@@ -1,6 +1,12 @@
 {
- "version": 91,
+ "version": 92,
  "cambios": [
+  {
+   "v": 92,
+   "fecha": "2026-12-02",
+   "texto": "El radar de Reddit ahora pasa por la app con OAuth oficial (Reddit bloquea el acceso público desde cualquier conexión). Las claves quedan en Vercel, como las de Twitch.",
+   "manual": "Hay que cargar REDDIT_CLIENT_ID y REDDIT_CLIENT_SECRET en Vercel"
+  },
   {
    "v": 91,
    "fecha": "2026-12-02",
